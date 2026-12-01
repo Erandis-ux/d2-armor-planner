@@ -65,6 +65,11 @@
   .twocol { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
   @media (max-width: 1000px) { .twocol { grid-template-columns: 1fr; } }
   .muted { color: var(--sub); }
+  .warn { margin-top: 8px; font-size: 12.5px; color: var(--gold); background: #e8b6481a; border-left: 3px solid var(--gold); padding: 5px 8px; border-radius: 4px; }
+  .guide summary { cursor: pointer; font-size: 16px; }
+  .guide ol, .guide ul { margin: 10px 0; padding-left: 22px; }
+  .guide li { margin: 5px 0; }
+  .guide p { margin: 10px 0 4px; }
   /* phones */
   @media (max-width: 600px) {
     header { padding: 16px 14px 6px; }
@@ -85,19 +90,46 @@
   <div class="sub">Tell it what you want and what you're wearing. It tells you which pieces to keep, which to chase, and which tuning and stat mods to use. Everything is saved in this browser automatically.</div>
 </header>
 
+<main style="padding-bottom:0">
+  <details class="panel guide" id="guide">
+    <summary><b>How to use this planner</b> <span class="sub">(tap to open or close)</span></summary>
+    <ol>
+      <li><b>Set your targets.</b> In step 1, enter the <b>minimum</b> you want in each stat. Leave a stat at 0 if you don't care about it.</li>
+      <li><b>Enter the armor you're wearing.</b> In step 2, for each slot you have a piece in:
+        <ul>
+          <li>Tick <b>I have a piece</b>.</li>
+          <li>Pick its <b>archetype</b> (the name on the armor, such as Gunner or Grenadier) and its <b>tertiary stat</b> (its third-highest stat).</li>
+          <li>Type its <b>6 stats <span style="color:var(--gold)">without mods</span></b>. Take off the stat mod and tuning mod first, or subtract what they add. Otherwise the mods get counted twice, because you set them separately and the planner adds them itself. If you copy the numbers from the game screen, tick <b>"The stats I typed already include the masterwork bonus"</b> lower down. DIM's base stats don't include it.</li>
+          <li>Set its <b>Masterwork</b> level, its <b>tuned stat</b> (the stat its tuning slot raises), and the <b>tuning mod</b> and <b>stat mod</b> it has on now.</li>
+          <li>Tick <b>Exotic</b> on your Exotic. Tick <b>Keep</b> on any piece you never want replaced.</li>
+        </ul>
+        Leave a slot unticked if you have nothing there or would replace it anyway.</li>
+      <li><b>Add other bonuses.</b> Put stat changes from fragments or your subclass under <b>Other stat bonuses</b>, using minus numbers for penalties. Choose how many big and minor stat mods you want to plan with.</li>
+      <li><b>Press Plan my build.</b></li>
+    </ol>
+    <p><b>Reading the plan:</b></p>
+    <ul>
+      <li><span class="tag keep">KEEP</span> means keep your piece. The card shows the tuning mod, stat mod and masterwork to use on it.</li>
+      <li><span class="tag get">GO GET</span> means farm a new piece with that <b>archetype + tertiary stat</b>, plus the <b>tuned stat</b> when it matters. <b>Copy DIM search</b> gives you a search to paste into DIM so you can check whether you already own one.</li>
+      <li>The <b>bars</b> compare your stats now with your stats after the plan. The white line on each bar is your target.</li>
+      <li>If a target can't be reached, the plan shows the closest build and how many points it's short. Lower a target and plan again.</li>
+    </ul>
+    <p class="sub">Everything you type is saved only in this browser. Nothing is sent anywhere.</p>
+  </details>
+</main>
+
 <main>
   <!-- STEP 1 -->
   <section class="panel">
     <h2><span class="step">1</span>What stats do you want?</h2>
     <div class="sub">Set the minimum you want in each stat. Leave a stat at 0 if you don't care about it. 100 is the old maximum; 101 to 200 gives extra bonus effects.</div>
-    <div class="row" style="margin-top:12px" id="presets"></div>
     <div class="targets" id="targets"></div>
   </section>
 
   <!-- STEP 2 -->
   <section class="panel">
     <h2><span class="step">2</span>What are you wearing now?</h2>
-    <div class="sub">For each slot: pick the archetype, type the 6 stats shown on the piece (without mods), and tick "Keep" if you never want it swapped. Tick "Exotic" on your Exotic. Empty slots are fine: the planner just fills them.</div>
+    <div class="sub">For each slot: pick the archetype, type the piece's 6 stats <b style="color:var(--gold)">without any mods</b> (no stat mod, no tuning mod; the planner adds those itself), and tick "Keep" if you never want it swapped. Tick "Exotic" on your Exotic. Empty slots are fine: the planner just fills them.</div>
     <div class="pieces" id="pieces"></div>
     <h3 style="margin-top:18px">Other stat bonuses</h3>
     <div class="sub">Fragments, subclass bonuses, anything else that adds or removes stats. Use minus numbers for penalties.</div>
@@ -146,14 +178,6 @@ const ARCH = [
 // a Tier 5 piece: 30 primary, 25 secondary, 20 tertiary, 5 in the other three
 const T5 = { pri: 30, sec: 25, ter: 20, other: 5 };
 const CAP = 200;
-const PRESETS = {
-  "Grenade spam": [70, 0, 200, 0, 70, 0],
-  "Melee build": [100, 200, 0, 0, 70, 0],
-  "Super uptime": [70, 0, 70, 200, 0, 0],
-  "Tank": [200, 0, 0, 0, 100, 70],
-  "Weapons + class": [70, 0, 0, 0, 100, 200],
-  "Balanced 100s": [100, 100, 100, 0, 100, 0],
-};
 
 const blankPiece = () => ({ has: false, exotic: false, keep: false, arch: "", ter: "", stats: [0, 0, 0, 0, 0, 0], tuned: -1, tuning: "none", mod: "none", mw: 0 });
 const blankState = () => ({ targets: [0, 0, 0, 0, 0, 0], bonus: [0, 0, 0, 0, 0, 0], majors: 5, pieces: SLOTS.map(blankPiece), typedIncludesMW: false, planFullMW: true });
@@ -170,14 +194,6 @@ const num = (v) => { const n = Number(v); return Number.isFinite(n) ? n : 0; };
 
 /* ---------- UI: targets ---------- */
 function buildTargets() {
-  const p = el("presets");
-  p.innerHTML = '<span class="sub">Quick start:</span>';
-  for (const [name, vals] of Object.entries(PRESETS)) {
-    const b = document.createElement("button");
-    b.textContent = name;
-    b.onclick = () => { S.targets = vals.slice(); save(); buildTargets(); };
-    p.appendChild(b);
-  }
   const t = el("targets");
   t.innerHTML = "";
   STATS.forEach((s, i) => {
@@ -235,7 +251,7 @@ function buildPieces() {
         </div>
         <div class="field"><label>Archetype</label><select class="arch">${archOpts}</select></div>
         <div class="field"><label>Tertiary stat</label><select class="ter">${statOptions(p.ter === "" ? -1 : Number(p.ter), true, "Unknown")}</select></div>
-        <button class="fillT5">Fill typical Tier 5 stats</button>
+        <div class="warn">Type the stats <b>without mods</b>: take off the stat mod and tuning mod first, or subtract them. Set them in the boxes below instead.</div>
         <div class="statgrid">${STATS.map((s, i) => `<div><span style="color:${COLORS[i]}">${s}</span><input type="number" min="0" max="45" value="${p.stats[i]}" data-i="${i}"></div>`).join("")}</div>
         <div class="field"><label>Masterwork</label><select class="mw">${[0, 1, 2, 3, 4, 5].map((l) => `<option value="${l}" ${p.mw === l ? "selected" : ""}>${l === 0 ? "Not upgraded (0)" : l === 5 ? "Full Masterwork (5)" : "Level " + l}</option>`).join("")}</select></div>
         <div class="field"><label>Tuned stat</label><select class="tuned">${statOptions(p.tuned, true, "None / not Tier 5")}</select></div>
@@ -252,15 +268,6 @@ function buildPieces() {
     q(".keep").onchange = (e) => { p.keep = e.target.checked; save(); };
     q(".arch").onchange = (e) => { p.arch = e.target.value; save(); };
     q(".ter").onchange = (e) => { p.ter = e.target.value === "-1" ? "" : e.target.value; save(); };
-    q(".fillT5").onclick = () => {
-      const a = ARCH.find((x) => x[0] === p.arch);
-      if (!a) { alert("Pick the archetype first."); return; }
-      const t = p.ter === "" ? -1 : Number(p.ter);
-      if (t < 0 || t === a[1] || t === a[2]) { alert("Pick a tertiary stat that isn't the archetype's primary or secondary."); return; }
-      const base = STATS.map((_, i) => (i === a[1] ? T5.pri : i === a[2] ? T5.sec : i === t ? T5.ter : T5.other));
-      p.stats = S.typedIncludesMW ? add(base, mwVec(base, p.mw)) : base;
-      save(); buildPieces();
-    };
     c.querySelectorAll(".statgrid input").forEach((inp) => {
       inp.oninput = () => { p.stats[Number(inp.dataset.i)] = clamp(num(inp.value), 0, 60); q(".tot").textContent = pieceTotalText(p); save(); };
     });
@@ -554,6 +561,9 @@ el("reset").onclick = () => {
   save(); buildTargets(); buildPieces(); buildBonus(); el("results").style.display = "none";
 };
 buildTargets(); buildPieces(); buildBonus();
+// guide: open on a first visit, then remember whether it was closed
+el("guide").open = localStorage.getItem("d2ArmorPlannerGuide") !== "closed";
+el("guide").addEventListener("toggle", () => localStorage.setItem("d2ArmorPlannerGuide", el("guide").open ? "open" : "closed"));
 </script>
 </body>
 </html>
